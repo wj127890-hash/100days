@@ -1,0 +1,256 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube 100-Day Challenge Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .day-card.active {
+            background-color: #3b82f6;
+            color: white;
+            transform: scale(1.1);
+        }
+
+        .participant-card {
+            background-color: #1e293b;
+            transition: all 0.2s ease;
+        }
+
+        .participant-card:hover {
+            background-color: #334155;
+        }
+
+        .progress-gradient {
+            background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-10 bg-[#0f172a]/80 backdrop-blur-md border-b border-slate-800 p-4">
+        <div class="max-w-md mx-auto">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <i data-lucide="youtube" class="text-red-500"></i>
+                100일 챌린지 기록장
+            </h1>
+            
+            <!-- Date Scroller -->
+            <div id="dayScroller" class="flex gap-3 overflow-x-auto py-4 no-scrollbar mt-2 scroll-smooth">
+                <!-- Days 1 to 100 will be generated here -->
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto p-4 space-y-6">
+        
+        <!-- Status Info -->
+        <div class="bg-slate-800/50 rounded-2xl p-6 border border-slate-700">
+            <div class="flex justify-between items-end mb-4">
+                <div>
+                    <p class="text-slate-400 text-sm">현재 선택된 날짜</p>
+                    <h2 id="currentDayDisplay" class="text-3xl font-bold text-blue-400">Day 1</h2>
+                </div>
+                <div class="text-right">
+                    <p class="text-slate-400 text-sm">오늘 날짜</p>
+                    <p id="todayDate" class="font-medium text-slate-200">2024.01.01</p>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="space-y-2">
+                <div class="flex justify-between text-xs font-medium">
+                    <span class="text-slate-400">전체 달성률</span>
+                    <span id="totalPercent" class="text-blue-400">0%</span>
+                </div>
+                <div class="w-full bg-slate-700 rounded-full h-3 overflow-hidden">
+                    <div id="totalProgressBar" class="progress-gradient h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Participants List -->
+        <div class="space-y-3">
+            <h3 class="text-lg font-semibold flex items-center gap-2">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                참가자 체크리스트
+            </h3>
+            <div id="participantList" class="grid gap-3">
+                <!-- Participants will be generated here -->
+            </div>
+        </div>
+
+        <!-- Start Date Config -->
+        <div class="pt-10 border-t border-slate-800">
+            <button onclick="toggleSettings()" class="text-slate-500 text-xs flex items-center gap-1 hover:text-slate-300">
+                <i data-lucide="settings" class="w-3 h-3"></i> 챌린지 시작일 설정
+            </button>
+            <div id="settingsPanel" class="hidden mt-4 p-4 bg-slate-900 rounded-lg border border-slate-800">
+                <label class="block text-sm text-slate-400 mb-2">챌린지 시작 날짜를 선택하세요:</label>
+                <input type="date" id="startDateInput" class="bg-slate-800 text-white p-2 rounded w-full border border-slate-700 outline-none">
+                <button onclick="saveStartDate()" class="mt-2 w-full bg-blue-600 hover:bg-blue-500 text-white text-sm py-2 rounded font-medium">저장 및 초기화</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Participant name updated: 소영 -> 소양
+        const participants = ["릴리", "JY", "효승", "망고", "소양", "정미"];
+        let selectedDay = 1;
+        let challengeStartDate = localStorage.getItem('challengeStartDate') || new Date().toISOString().split('T')[0];
+        
+        let records = JSON.parse(localStorage.getItem('challengeRecords')) || {};
+
+        function init() {
+            lucide.createIcons();
+            document.getElementById('startDateInput').value = challengeStartDate;
+            calculateCurrentDay();
+            renderDayScroller();
+            renderParticipants();
+            updateOverallProgress();
+            
+            const today = new Date();
+            document.getElementById('todayDate').innerText = today.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+        }
+
+        function calculateCurrentDay() {
+            const start = new Date(challengeStartDate);
+            const now = new Date();
+            const diffTime = now - start;
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            selectedDay = Math.max(1, Math.min(100, diffDays));
+        }
+
+        function renderDayScroller() {
+            const container = document.getElementById('dayScroller');
+            container.innerHTML = '';
+            
+            for (let i = 1; i <= 100; i++) {
+                const btn = document.createElement('button');
+                btn.className = `day-card flex-shrink-0 w-14 h-14 rounded-xl flex flex-col items-center justify-center text-sm font-bold border border-slate-700 transition-all ${i === selectedDay ? 'active shadow-lg shadow-blue-500/20' : 'bg-slate-800 text-slate-400'}`;
+                btn.innerHTML = `<span class="text-[10px] opacity-60">DAY</span><span>${i}</span>`;
+                btn.onclick = () => selectDay(i);
+                btn.id = `day-btn-${i}`;
+                container.appendChild(btn);
+            }
+
+            setTimeout(() => {
+                const activeBtn = document.getElementById(`day-btn-${selectedDay}`);
+                if (activeBtn) {
+                    activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
+            }, 300);
+
+            updateDisplay();
+        }
+
+        function selectDay(day) {
+            document.querySelectorAll('.day-card').forEach(btn => {
+                btn.classList.remove('active', 'shadow-lg', 'shadow-blue-500/20');
+                btn.classList.add('bg-slate-800', 'text-slate-400');
+            });
+            
+            const selectedBtn = document.getElementById(`day-btn-${day}`);
+            selectedBtn.classList.add('active', 'shadow-lg', 'shadow-blue-500/20');
+            selectedBtn.classList.remove('bg-slate-800', 'text-slate-400');
+
+            selectedDay = day;
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            document.getElementById('currentDayDisplay').innerText = `Day ${selectedDay}`;
+            renderParticipants();
+        }
+
+        function renderParticipants() {
+            const list = document.getElementById('participantList');
+            list.innerHTML = '';
+
+            participants.forEach(name => {
+                const isChecked = records[`day${selectedDay}-${name}`] || false;
+                
+                const card = document.createElement('div');
+                card.className = 'participant-card flex items-center justify-between p-4 rounded-xl border border-slate-700/50 cursor-pointer';
+                card.onclick = (e) => {
+                    if(e.target.type !== 'checkbox') toggleCheck(name);
+                };
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-blue-400 font-bold">
+                            ${name[0]}
+                        </div>
+                        <span class="font-medium ${isChecked ? 'text-slate-500 line-through' : 'text-slate-200'}">${name}</span>
+                    </div>
+                    <div class="relative inline-block w-6 h-6">
+                        <input type="checkbox" class="peer hidden" ${isChecked ? 'checked' : ''}>
+                        <div class="w-6 h-6 border-2 border-slate-600 rounded-md peer-checked:bg-blue-500 peer-checked:border-blue-500 flex items-center justify-center transition-colors">
+                            <i data-lucide="check" class="w-4 h-4 text-white ${isChecked ? 'block' : 'hidden'}"></i>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function toggleCheck(name) {
+            const key = `day${selectedDay}-${name}`;
+            records[key] = !records[key];
+            
+            localStorage.setItem('challengeRecords', JSON.stringify(records));
+            renderParticipants();
+            updateOverallProgress();
+        }
+
+        function updateOverallProgress() {
+            const totalPossible = 100 * participants.length;
+            const completed = Object.values(records).filter(val => val === true).length;
+            const percent = Math.round((completed / totalPossible) * 100);
+
+            document.getElementById('totalPercent').innerText = `${percent}%`;
+            document.getElementById('totalProgressBar').style.width = `${percent}%`;
+        }
+
+        function toggleSettings() {
+            const panel = document.getElementById('settingsPanel');
+            panel.classList.toggle('hidden');
+        }
+
+        function saveStartDate() {
+            const newDate = document.getElementById('startDateInput').value;
+            if(newDate) {
+                challengeStartDate = newDate;
+                localStorage.setItem('challengeStartDate', newDate);
+                calculateCurrentDay();
+                renderDayScroller();
+                toggleSettings();
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
+
+```
